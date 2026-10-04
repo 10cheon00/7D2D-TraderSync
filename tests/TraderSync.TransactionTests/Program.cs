@@ -138,6 +138,86 @@ static class Program
         Check(!TradeClient.LastResult.Success && trader.TraderData.PrimaryInventory[0].Item.count == 1
             && TradeWire.Hash(TradeWire.Inventory(host.bag.Slots, host.inventory.Slots)) == beforeHost,
             "Host callback failure restores inventory and leaves trader stock unchanged");
+        CurrencyStacking();
         Console.WriteLine($"{checks} transaction checks passed.");
+    }
+
+    static void CurrencyStacking()
+    {
+        Reset(5); a.latestPlayerData.bag.Slots[0].itemValue.Seed = 123;
+        a.latestPlayerData.bag.Slots[1] = Stack(2, 2);
+        var sale = Request(a, buy: false);
+        var result = Run(a, sale);
+        Check(result.Success && a.latestPlayerData.bag.Slots[0].count == 110
+            && a.latestPlayerData.bag.Slots[0].itemValue.Seed == 123
+            && a.latestPlayerData.bag.Slots[2].IsEmpty(),
+            "Sale stacks currency with a different creation seed into the existing pile");
+        TradeWire.Inventory(result.Inventory, out var bag, out var belt);
+        Check(bag[0].count == 110 && bag[2].IsEmpty() && belt.All(x => x.IsEmpty()),
+            "Settlement response carries the merged currency inventory to the client");
+        TradeServer.Acknowledge(a, sale.Sequence);
+        result = Run(a, Request(a, 2, buy: false));
+        Check(result.Success && a.latestPlayerData.bag.Slots[0].count == 120
+            && Count(a, 1) == 120
+            && a.latestPlayerData.bag.Slots.Count(x => x.itemValue.type == 1) == 1,
+            "Repeated sales reuse the original currency pile");
+
+        Reset(5); a.latestPlayerData.bag.Slots = new[] { ItemStack.Empty, Stack(2, 2), ItemStack.Empty };
+        a.latestPlayerData.inventory[0] = Stack(1, 100);
+        Check(Run(a, Request(a, buy: false)).Success && a.latestPlayerData.inventory[0].count == 110
+            && a.latestPlayerData.bag.Slots.All(x => x.itemValue.type != 1),
+            "Existing toolbelt currency is filled before an empty backpack slot");
+
+        Reset(5); ItemClass.All[1].MaxCount = 100;
+        a.latestPlayerData.bag.Slots = new[] { Stack(1, 98), Stack(2, 2), ItemStack.Empty };
+        a.latestPlayerData.inventory[0] = Stack(1, 97);
+        Check(Run(a, Request(a, buy: false)).Success && a.latestPlayerData.bag.Slots[0].count == 100
+            && a.latestPlayerData.inventory[0].count == 100 && a.latestPlayerData.bag.Slots[2].count == 5
+            && Count(a, 1) == 205,
+            "Sale fills all existing piles to their limits and creates only the remainder");
+
+        Reset(5); ItemClass.All[1].MaxCount = 100;
+        a.latestPlayerData.bag.Slots = new[] { Stack(1, 95), Stack(2, 2), Stack(3, 100) };
+        a.latestPlayerData.inventory = new[] { Stack(1, 95), Stack(3, 100), ItemStack.Empty };
+        Check(Run(a, Request(a, buy: false)).Success && a.latestPlayerData.bag.Slots[0].count == 100
+            && a.latestPlayerData.inventory[0].count == 100 && a.latestPlayerData.bag.Slots[1].count == 1,
+            "A full inventory accepts a sale when existing currency piles have enough total capacity");
+
+        Reset(5); ItemClass.All[1].MaxCount = 100;
+        a.latestPlayerData.bag.Slots = new[] { Stack(1, 95), Stack(2, 2), Stack(3, 100) };
+        a.latestPlayerData.inventory = new[] { Stack(1, 96), Stack(3, 100), ItemStack.Empty };
+        var before = State(a);
+        Check(!Run(a, Request(a, buy: false)).Success && State(a) == before,
+            "Insufficient currency capacity rolls back the sold goods, partial payment and trader stock");
+
+        Reset(5); ItemClass.All[1].MaxCount = 100;
+        a.latestPlayerData.bag.Slots = new[] { Stack(1, 100), Stack(2, 2), Stack(3, 100) };
+        a.latestPlayerData.inventory = new[] { Stack(3, 100), Stack(3, 100), Stack(1, 1) };
+        before = State(a);
+        Check(!Run(a, Request(a, buy: false)).Success && State(a) == before,
+            "Reserved toolbelt slot cannot receive sale proceeds");
+
+        Reset(5); ItemClass.All[1].MaxCount = 10;
+        a.latestPlayerData.bag.Slots = new[] { ItemStack.Empty, Stack(2, 2), ItemStack.Empty };
+        Check(Run(a, Request(a, buy: false, count: 2)).Success
+            && a.latestPlayerData.bag.Slots[0].count == 10 && a.latestPlayerData.bag.Slots[1].count == 10
+            && a.latestPlayerData.bag.Slots[2].IsEmpty() && Count(a, 1) == 20,
+            "Without an existing pile, proceeds are split by the currency stack limit");
+
+        Reset(5); a.latestPlayerData.bag.Slots[0].itemValue.Seed = 123;
+        a.latestPlayerData.bag.Slots[1] = Stack(2, 2);
+        sale = Request(a, buy: false);
+        var host = new EntityPlayerLocal { entityId = 1, bag = a.latestPlayerData.bag.Clone() };
+        host.inventory.SetSlots(ItemStack.Clone(a.latestPlayerData.inventory));
+        GameManager.Instance.World.Entities[1] = host;
+        TradeServer.Handle(sale, null, host);
+        Check(TradeClient.LastResult.Success && host.bag.Slots[0].count == 110 && host.bag.Slots[2].IsEmpty(),
+            "Host sale also merges proceeds into the existing currency pile");
+
+        Reset(5); var existing = Stack(2, 1); existing.itemValue.Meta = 7;
+        var staged = new TradeInventory(new[] { existing, ItemStack.Empty }, new[] { ItemStack.Empty }, 1);
+        staged.Add(Stack(2, 1));
+        Check(staged.Bag[0].count == 1 && staged.Bag[0].itemValue.Meta == 7 && staged.Bag[1].count == 1,
+            "Ordinary items with distinct metadata remain separate");
     }
 }

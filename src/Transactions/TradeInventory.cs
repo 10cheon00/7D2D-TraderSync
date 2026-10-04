@@ -29,10 +29,19 @@ namespace TraderSync.Transactions
             if (count != 0) throw new TradeRejectedException("돈이 부족합니다.");
         }
 
-        internal void Add(ItemStack stack)
+        internal void AddCurrency(int count)
+        {
+            // Currency uses the game's stacking rules. Newly created coins have a
+            // different ItemValue.Seed, which does not prevent vanilla stacking.
+            Add(new ItemStack(ItemClass.GetItem(TraderInfo.CurrencyItem), count), currency: true);
+        }
+
+        internal void Add(ItemStack stack) => Add(stack, currency: false);
+
+        private void Add(ItemStack stack, bool currency)
         {
             int remaining = stack.count;
-            // Respect stack metadata, quality and modifications through CanStackPartlyWith.
+            // Fill existing stacks in both containers before allocating any new slot.
             foreach (var slots in new[] { Bag, Belt })
             {
                 var location = slots == Bag ? XUiC_ItemStack.StackLocationTypes.Backpack : XUiC_ItemStack.StackLocationTypes.ToolBelt;
@@ -40,12 +49,21 @@ namespace TraderSync.Transactions
                 int length = slots == Belt ? beltSlots : slots.Length;
                 for (int i = 0; i < length && remaining > 0; i++)
                 {
-                    if (slots[i].IsEmpty() || !TradeWire.Encode(w => slots[i].itemValue.Write(w))
+                    if (slots[i].IsEmpty()) continue;
+                    // Preserve exact metadata for ordinary goods. Sale proceeds may
+                    // merge with existing currency even when their creation seeds differ.
+                    if (!currency && !TradeWire.Encode(w => slots[i].itemValue.Write(w))
                         .SequenceEqual(TradeWire.Encode(w => stack.itemValue.Write(w)))) continue;
                     var part = new ItemStack(stack.itemValue, remaining);
                     if (!slots[i].CanStackPartlyWith(part, out int amount)) continue;
                     slots[i].count += amount; remaining -= amount;
                 }
+            }
+            foreach (var slots in new[] { Bag, Belt })
+            {
+                var location = slots == Bag ? XUiC_ItemStack.StackLocationTypes.Backpack : XUiC_ItemStack.StackLocationTypes.ToolBelt;
+                if (!stack.CanMoveTo(location)) continue;
+                int length = slots == Belt ? beltSlots : slots.Length;
                 for (int i = 0; i < length && remaining > 0; i++)
                 {
                     if (!slots[i].IsEmpty()) continue;

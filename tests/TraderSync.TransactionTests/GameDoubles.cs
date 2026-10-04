@@ -20,13 +20,14 @@ public class ItemClass
 public class ItemValue
 {
     public int type, Meta, Quality = 1, SelectedAmmoTypeIndex;
+    public ushort Seed;
     public bool HasQuality;
     public float PercentUsesLeft = 1;
     public ItemValue[] Modifications = Array.Empty<ItemValue>();
     public ItemClass ItemClass => ItemClass.All[type];
     public bool IsEmpty() => type == 0;
     public ItemValue Clone() => (ItemValue)MemberwiseClone();
-    public void Write(BinaryWriter w) { w.Write(type); w.Write(Meta); w.Write(Quality); }
+    public void Write(BinaryWriter w) { w.Write(type); w.Write(Meta); w.Write(Quality); w.Write(Seed); }
 }
 public class ItemStack
 {
@@ -53,7 +54,7 @@ public static class GameUtils
     {
         var slots = new ItemStack[r.ReadInt32()];
         for (int i = 0; i < slots.Length; i++) slots[i] = new ItemStack(new ItemValue
-        { type = r.ReadInt32(), Meta = r.ReadInt32(), Quality = r.ReadInt32() }, r.ReadInt32());
+        { type = r.ReadInt32(), Meta = r.ReadInt32(), Quality = r.ReadInt32(), Seed = r.ReadUInt16() }, r.ReadInt32());
         return slots;
     }
 }

@@ -131,7 +131,7 @@ namespace TraderSync.Transactions
                     inventory.ReturnAmmo(transfer);
                     // Keep distinct metadata intact instead of merging by type alone.
                     stock.PrimaryInventoryAdd(new TraderData.Entry(transfer.Clone(), 0, true));
-                    inventory.Add(new ItemStack(ItemClass.GetItem(TraderInfo.CurrencyItem), price));
+                    inventory.AddCurrency(price);
                 }
 
                 // All serialization/allocation and validation happen before the live commit.
