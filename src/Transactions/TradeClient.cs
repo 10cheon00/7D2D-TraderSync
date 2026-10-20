@@ -63,7 +63,7 @@ namespace TraderSync.Transactions
                 Slot = slot, Count = count, Toolbelt = belt, StockGroup = group, QuotedPrice = price,
                 StockHash = TradeWire.Hash(TraderStockSync.Serialize(trader.TraderData)),
                 ItemHash = TradeWire.ItemHash(item.itemValue),
-                InventoryHash = TradeWire.Hash(TradeWire.Inventory(player.bag.GetSlots(), player.inventory.GetSlots()))
+                InventoryHash = TradeWire.Hash(TradeWire.Inventory(player.bag.ItemGrid.CloneItems(), player.inventory.ItemGrid.CloneItems()))
             };
             pendingUi = ui;
             retryAt = Time.realtimeSinceStartup + 2f;

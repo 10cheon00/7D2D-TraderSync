@@ -3,14 +3,14 @@ using TraderSync.Transactions;
 
 namespace TraderSync.Patches
 {
-    [HarmonyPatch(typeof(EntityTrader), nameof(EntityTrader.OnLockedServer))]
+    [HarmonyPatch(typeof(EntityTrader), nameof(EntityTrader.OnLockResponseServer))]
     internal static class TraderOpenedPatch
     {
         [HarmonyPostfix]
-        private static void Postfix(EntityTrader __instance, bool _success,
+        private static void Postfix(EntityTrader __instance,
             int _lockingPlayerID, ushort _channel)
         {
-            if (_success && _channel == TraderViewers.TradeChannel
+            if (_channel == TraderViewers.TradeChannel
                 && SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
                 TraderViewers.Add(__instance.entityId, _lockingPlayerID);

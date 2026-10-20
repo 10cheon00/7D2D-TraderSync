@@ -13,7 +13,6 @@ namespace TraderSync.Transactions
         {
             if (world != null && Sender != null) TradeServer.Handle(request, Sender);
         }
-        public override int GetLength() => sizeof(ushort) + TradeWire.Encode(request.Write).Length;
     }
 
     public sealed class NetPackageTraderTransactionResult : NetPackage
@@ -27,7 +26,6 @@ namespace TraderSync.Transactions
         {
             if (world != null && !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer) TradeClient.Receive(result);
         }
-        public override int GetLength() => sizeof(ushort) + TradeWire.Encode(result.Write).Length;
     }
 
     public sealed class NetPackageTraderTransactionAck : NetPackage
@@ -42,6 +40,5 @@ namespace TraderSync.Transactions
             if (world != null && Sender != null && SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
                 TradeServer.Acknowledge(Sender, sequence);
         }
-        public override int GetLength() => 10;
     }
 }

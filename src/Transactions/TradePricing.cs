@@ -33,8 +33,11 @@ namespace TraderSync.Transactions
             else if (cls.HasSubItems)
             {
                 total = 0f;
-                foreach (var mod in item.Modifications)
-                    if (!mod.IsEmpty()) total += Price(player, trader, mod, 1, buy);
+                for (int i = 0; i < item.ModificationCount; i++)
+                {
+                    var mod = item.GetModification(i);
+                    if (mod != null && !mod.IsEmpty()) total += Price(player, trader, mod, 1, buy);
+                }
             }
             else total = value * markup;
             if (!overridden)

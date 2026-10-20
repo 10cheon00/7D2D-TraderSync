@@ -1,3 +1,4 @@
+using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -65,11 +66,11 @@ namespace TraderSync.Patches
     internal static class PendingInventoryUploadPatch
     {
         [HarmonyPrefix]
-        private static void Prefix(NetPackagePlayerInventory __instance, ref ItemStack[] ___toolbelt, ref Bag ___bag)
+        private static void Prefix(NetPackagePlayerInventory __instance, ref MemoryStream ___inventoryData, ref MemoryStream ___bagData)
         {
             if (!TradeServer.AwaitingAck(__instance.Sender)) return;
             // Equipment updates remain valid; old bag/belt uploads must not undo a commit.
-            ___toolbelt = null; ___bag = null;
+            ___inventoryData = null; ___bagData = null;
         }
     }
 

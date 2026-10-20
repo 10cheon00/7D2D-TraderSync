@@ -48,15 +48,14 @@ namespace TraderSync
                 return;
 
             using (var stream = new MemoryStream(stock, false))
-            using (var reader = new BinaryReader(stream))
+            using (var reader = MemoryPools.poolBinaryReader.AllocSync(false))
             {
+                reader.SetBaseStream(stream);
                 var data = new TraderData();
                 data.Read(reader);
                 TraderStockSync.Receive(world, traderId, revision, data);
             }
         }
 
-        public override int GetLength() => sizeof(ushort) + sizeof(int) + sizeof(long)
-            + sizeof(int) + (stock?.Length ?? 0);
     }
 }

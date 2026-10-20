@@ -14,8 +14,9 @@ namespace TraderSync
         internal static byte[] Serialize(TraderData data)
         {
             using (var stream = new MemoryStream())
-            using (var writer = new BinaryWriter(stream))
+            using (var writer = MemoryPools.poolBinaryWriter.AllocSync(false))
             {
+                writer.SetBaseStream(stream);
                 data.Write(writer);
                 writer.Flush();
                 return stream.ToArray();

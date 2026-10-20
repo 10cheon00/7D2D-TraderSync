@@ -18,9 +18,10 @@ namespace TraderSync
         {
             if (item == null || item.IsEmpty()) return null;
             using (var stream = new MemoryStream())
-            using (var writer = new BinaryWriter(stream))
+            using (var writer = MemoryPools.poolBinaryWriter.AllocSync(false))
             {
                 // Include quality, durability, mods and metadata, but exclude quantity.
+                writer.SetBaseStream(stream);
                 item.itemValue.Write(writer);
                 writer.Flush();
                 return Convert.ToBase64String(stream.ToArray());

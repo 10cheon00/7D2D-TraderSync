@@ -14,8 +14,8 @@ namespace TraderSync.Transactions
         internal static void PreserveCommittedInventory(ClientInfo connection, PlayerDataFile incoming)
         {
             if (!AwaitingAck(connection) || connection.latestPlayerData == null) return;
-            incoming.inventory = ItemStack.Clone(connection.latestPlayerData.inventory);
-            incoming.bag = connection.latestPlayerData.bag.Clone();
+            incoming.inventoryData = new System.IO.MemoryStream(connection.latestPlayerData.inventoryData.ToArray());
+            incoming.bagData = new System.IO.MemoryStream(connection.latestPlayerData.bagData.ToArray());
         }
 
         internal static void Handle(TradeRequest request, ClientInfo connection, EntityPlayerLocal host = null)
@@ -59,7 +59,7 @@ namespace TraderSync.Transactions
                 var player = world?.GetEntity(playerId) as EntityPlayer;
                 if (trader == null || player == null || player.IsDead()
                     || !TraderViewers.GetViewers(request.TraderId).Contains(playerId)
-                    || !trader.CanLockOnServer(playerId, null, TraderViewers.TradeChannel))
+                    || !trader.OnLockRequestServer(playerId, null, TraderViewers.TradeChannel))
                     throw new TradeRejectedException("상인과 거래 중이 아닙니다.");
                 if (request.Count <= 0 || request.Count > ushort.MaxValue || request.Slot < 0)
                     throw new TradeRejectedException("잘못된 거래 수량 또는 슬롯입니다.");
@@ -69,13 +69,13 @@ namespace TraderSync.Transactions
                     throw new TradeRejectedException("상인 재고가 변경되었습니다. 확인 후 다시 거래하세요.");
 
                 var saved = connection?.latestPlayerData;
-                ItemStack[] bag = host != null ? host.bag.GetSlots() : saved?.bag?.GetSlots();
-                ItemStack[] belt = host != null ? host.inventory.GetSlots() : saved?.inventory;
+                ItemStack[] bag = host != null ? host.bag.ItemGrid.CloneItems() : saved == null ? null : GameInventoryBlob.Read(saved.bagData, true).CloneItems();
+                ItemStack[] belt = host != null ? host.inventory.ItemGrid.CloneItems() : saved == null ? null : GameInventoryBlob.Read(saved.inventoryData, false).CloneItems();
                 if (bag == null || belt == null || request.InventoryHash != TradeWire.Hash(TradeWire.Inventory(bag, belt)))
                     throw new TradeRejectedException("인벤토리 동기화 중입니다. 다시 거래하세요.");
 
                 var stock = originalStock.Clone();
-                var inventory = new TradeInventory(bag, belt, player.inventory.PUBLIC_SLOTS);
+                var inventory = new TradeInventory(bag, belt, player.inventory.SlotCount);
                 ItemStack item;
                 if (request.Buy)
                 {
@@ -96,7 +96,7 @@ namespace TraderSync.Transactions
                 else
                 {
                     var slots = request.Toolbelt ? inventory.Belt : inventory.Bag;
-                    if (request.Slot >= slots.Length || (request.Toolbelt && request.Slot >= player.inventory.PUBLIC_SLOTS))
+                    if (request.Slot >= slots.Length || (request.Toolbelt && request.Slot >= player.inventory.SlotCount))
                         throw new TradeRejectedException("잘못된 인벤토리 슬롯입니다.");
                     item = slots[request.Slot];
                 }
@@ -140,11 +140,11 @@ namespace TraderSync.Transactions
                 result.Count = request.Count; result.Price = price;
                 if (host == null)
                 {
-                    var stagedBag = saved.bag.Clone();
-                    stagedBag.SetSlots(inventory.Bag);
+                    var stagedBag = GameInventoryBlob.Replace(saved.bagData, true, inventory.Bag);
+                    var stagedBelt = GameInventoryBlob.Replace(saved.inventoryData, false, inventory.Belt);
                     // Plain reference writes, no UI/network callbacks within this commit.
-                    saved.bag = stagedBag;
-                    saved.inventory = inventory.Belt;
+                    saved.bagData = stagedBag;
+                    saved.inventoryData = stagedBelt;
                     saved.bModifiedSinceLastSave = true;
                     trader.TraderData = stock;
                 }
@@ -155,13 +155,13 @@ namespace TraderSync.Transactions
                     try
                     {
                         TradeClient.ApplyingResult = true;
-                        host.bag.SetSlots(inventory.Bag);
+                        host.bag.SetSlots(inventory.Bag, false);
                         host.inventory.SetSlots(inventory.Belt);
                         trader.TraderData = stock;
                     }
                     catch
                     {
-                        host.bag.SetSlots(oldBag);
+                        host.bag.SetSlots(oldBag, false);
                         host.inventory.SetSlots(oldBelt);
                         trader.TraderData = originalStock;
                         throw;

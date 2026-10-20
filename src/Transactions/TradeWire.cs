@@ -6,11 +6,11 @@ namespace TraderSync.Transactions
 {
     internal static class TradeWire
     {
-        internal static byte[] Encode(Action<BinaryWriter> write)
+        internal static byte[] Encode(Action<PooledBinaryWriter> write)
         {
             using (var stream = new MemoryStream())
-            using (var writer = new BinaryWriter(stream))
-            { write(writer); writer.Flush(); return stream.ToArray(); }
+            using (var writer = MemoryPools.poolBinaryWriter.AllocSync(false))
+            { writer.SetBaseStream(stream); write(writer); writer.Flush(); return stream.ToArray(); }
         }
         internal static string Hash(byte[] bytes)
         {
@@ -21,8 +21,9 @@ namespace TraderSync.Transactions
         { GameUtils.WriteItemStack(w, bag); GameUtils.WriteItemStack(w, belt); });
         internal static void Inventory(byte[] bytes, out ItemStack[] bag, out ItemStack[] belt)
         {
-            using (var reader = new BinaryReader(new MemoryStream(bytes, false)))
-            { bag = GameUtils.ReadItemStack(reader); belt = GameUtils.ReadItemStack(reader); }
+            using (var stream = new MemoryStream(bytes, false))
+            using (var reader = MemoryPools.poolBinaryReader.AllocSync(false))
+            { reader.SetBaseStream(stream); bag = GameUtils.ReadItemStack(reader); belt = GameUtils.ReadItemStack(reader); }
         }
         internal static void Blob(BinaryWriter writer, byte[] data)
         { writer.Write(data.Length); writer.Write(data); }
